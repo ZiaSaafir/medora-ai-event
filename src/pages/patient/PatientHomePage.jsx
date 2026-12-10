@@ -138,7 +138,7 @@ function PatientHomePage() {
             <Button
               href="#history"
               leftIcon={<History aria-hidden="true" size={17} />}
-              onClick={() => setActiveSection('history')}
+              onClick={() => setActiveSection('records')}
               variant="outline"
             >
               View Medical History
