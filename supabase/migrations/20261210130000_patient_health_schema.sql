@@ -179,6 +179,10 @@ create index medical_summary_sources_record_idx
 create index patient_doctor_access_patient_doctor_idx
   on public.patient_doctor_access (patient_id, doctor_id);
 
+create unique index patient_doctor_access_one_unrevoked_idx
+  on public.patient_doctor_access (patient_id, doctor_id)
+  where revoked_at is null;
+
 create index patient_doctor_access_doctor_active_idx
   on public.patient_doctor_access (doctor_id, expires_at)
   where revoked_at is null;

@@ -6,14 +6,18 @@ alter table public.medical_summary_sources enable row level security;
 alter table public.patient_doctor_access enable row level security;
 alter table public.access_audit_logs enable row level security;
 
-revoke all on public.patient_profiles from anon, authenticated;
-revoke all on public.doctor_profiles from anon, authenticated;
-revoke all on public.medical_records from anon, authenticated;
-revoke all on public.medical_summaries from anon, authenticated;
-revoke all on public.medical_summary_sources from anon, authenticated;
-revoke all on public.patient_doctor_access from anon, authenticated;
-revoke all on public.access_audit_logs from anon, authenticated;
+revoke all on public.profiles from public, anon, authenticated;
+revoke all on public.doctor_access_requests from public, anon, authenticated;
+revoke all on public.patient_profiles from public, anon, authenticated;
+revoke all on public.doctor_profiles from public, anon, authenticated;
+revoke all on public.medical_records from public, anon, authenticated;
+revoke all on public.medical_summaries from public, anon, authenticated;
+revoke all on public.medical_summary_sources from public, anon, authenticated;
+revoke all on public.patient_doctor_access from public, anon, authenticated;
+revoke all on public.access_audit_logs from public, anon, authenticated;
 
+grant select on public.profiles to authenticated;
+grant select on public.doctor_access_requests to authenticated;
 grant select on public.patient_profiles to authenticated;
 grant select on public.doctor_profiles to authenticated;
 grant select on public.medical_records to authenticated;
@@ -140,7 +144,7 @@ as $$
   select
     p_bucket_id = 'medora-medical-records'
     and public.is_current_patient()
-    and p_object_name like (select auth.uid())::text || '/%'
+    and p_object_name like ((select auth.uid())::text || '/%')
     and exists (
       select 1
       from storage.objects as object
@@ -252,7 +256,10 @@ create policy "Doctors can see their current patient grants"
   to authenticated
   using (
     doctor_id = (select auth.uid())
-    and public.has_patient_access(patient_id, 'records')
+    and (
+      public.has_patient_access(patient_id, 'records')
+      or public.has_patient_access(patient_id, 'summaries')
+    )
   );
 
 create policy "Patients can grant access to verified doctors"
@@ -262,7 +269,10 @@ create policy "Patients can grant access to verified doctors"
   with check (
     patient_id = (select auth.uid())
     and public.is_current_patient()
-    and public.can_grant_doctor(doctor_id)
+    and (
+      revoked_at is not null
+      or public.can_grant_doctor(doctor_id)
+    )
     and (expires_at is null or expires_at > pg_catalog.statement_timestamp())
   );
 
@@ -390,7 +400,11 @@ create trigger patient_doctor_access_audit_changes
   for each row execute function public.log_medora_row_change();
 
 insert into storage.buckets (id, name, public)
-values ('medora-medical-records', 'Medora medical records', false)
+values (
+  'medora-medical-records',
+  'medora-medical-records',
+  false
+)
 on conflict (id) do nothing;
 
 do $$
@@ -414,6 +428,22 @@ create policy "Patients upload only into their private folder"
     bucket_id = 'medora-medical-records'
     and (storage.foldername(name))[1] = (select auth.uid())::text
     and public.is_current_patient()
+  );
+
+create policy "Patients remove only unattached upload objects"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'medora-medical-records'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and public.is_current_patient()
+    and not exists (
+      select 1
+      from public.medical_records as record
+      where record.storage_bucket = storage.objects.bucket_id
+        and record.storage_path = storage.objects.name
+    )
   );
 
 create policy "Patients and authorized doctors read medical files"
