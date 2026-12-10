@@ -99,3 +99,4 @@ supabase/
 Global color, typography, radius, shadow, and motion tokens live in `src/index.css`. Reusable UI primitives are exported from `src/components/common/`: `Button`, `Card` and its composition parts, `Input`, `Badge`, and `Modal`. Import from that directory's `index.js` barrel. The components use native semantics, visible keyboard focus, readable contrast, and reduced-motion preferences.
 
 The public landing page includes in-page section navigation. Login and Get Started open Supabase-backed forms when environment configuration is present; otherwise the pages show setup instructions. Patient, pending-doctor, and verified-doctor routes are protected by authenticated profile state.
+# medora-ai-event
